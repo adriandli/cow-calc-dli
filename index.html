@@ -476,6 +476,41 @@
   .prod-input { width: 100%; min-height: 34px; padding: 4px 8px; text-align: right; }
   .fld select:disabled, .fld input:disabled { opacity: 0.45; cursor: not-allowed; }
   .add-grid > .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .cat-researches { background: rgba(56, 189, 248, 0.16); color: #0ea5e9; }
+  .building-warning.research-dup { border-left-color: var(--red); background: rgba(248, 113, 113, 0.10); color: var(--red); }
+  .controls-group .btn-reset-danger { padding: 8px 14px; font-size: 13.3333px; }
+
+  /* ===== Telefono: più compatto e meno "tutto in colonna" (il PC non cambia) ===== */
+  @media (max-width: 640px) {
+    body { padding: 10px; }
+    .brand-title { gap: 10px; }
+    .brand-logo { width: 38px; height: 38px; }
+    h1 { font-size: 1.1rem; }
+    .top-bar { gap: 8px; margin-bottom: 10px; }
+    .controls-group { flex-direction: row; flex-wrap: nowrap; gap: 6px; }
+    .controls-group .btn { flex: 1 1 0; width: auto; min-width: 0; min-height: 40px; padding: 0 6px; font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .controls-group .mode-box { flex: 0 0 auto; }
+    .controls-group .theme-btn { width: 42px; flex: 0 0 42px; }
+    .tabs-bar { gap: 8px; margin-bottom: 12px; }
+    .tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn { flex: 0 0 auto; min-height: 38px; padding: 8px 13px; font-size: 0.88rem; }
+    .tabs-actions { flex-direction: row; gap: 8px; }
+    .tabs-actions .btn { flex: 1 1 0; width: auto; min-height: 38px; }
+    .layout { gap: 12px; }
+    .side-col { display: contents; }
+    .side-col .cards-grid { order: -2; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .main-col { order: -1; }
+    .side-col .prod-card { order: 5; margin: 0; }
+    .side-col .res-card { padding: 10px 6px; }
+    .side-col .res-title { font-size: 0.9rem; margin-bottom: 2px; }
+    .side-col .res-net { font-size: 1.2rem; margin-bottom: 4px; }
+    .side-col .res-detail { font-size: 0.72rem; line-height: 1.45; }
+    .main-col .panel { padding: 14px; }
+    .main-col .panel > .row-header > strong { font-size: 1.05rem; }
+    .main-col th, .main-col td { padding: 9px 5px; font-size: 0.8rem; }
+    .item-card, .nation-card { padding: 12px 12px; }
+  }
 </style>
 </head>
 <body>
@@ -490,6 +525,7 @@
       <div class="mode-box">
         <button type="button" id="themeToggleBtn" class="btn theme-btn" onclick="toggleTheme()" aria-label="Cambia tema"></button>
       </div>
+      <button type="button" id="resetAllBtn" class="btn btn-reset-danger" onclick="resetAllTeam()" title="Azzera tutte le nazioni">Reset</button>
       <button type="button" class="btn btn-export" onclick="exportPlan()">↓ Esporta</button>
       <button type="button" class="btn btn-import" onclick="triggerImportPlan()">↑ Importa</button>
       <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" onchange="handleImportFile(event)">
@@ -567,6 +603,7 @@
             <option value="units">Unità</option>
             <option value="upgrades">Potenziamenti</option>
             <option value="buildings">Edifici</option>
+            <option value="researches">Ricerche</option>
           </select>
         </label>
         <label class="fld fld-wide">Elemento
@@ -631,7 +668,8 @@
   const SECTION_LABELS = {
     units: "Unità",
     upgrades: "Potenziamenti",
-    buildings: "Edifici"
+    buildings: "Edifici",
+    researches: "Ricerche"
   };
 
   const UNITA = [
@@ -879,8 +917,7 @@
     { id: "portaerei", categoria: "Navi", nome: "Portaerei", maxLivello: 1, livelli: {
       1: { denaro: 7400, grano: 2200, ferro: 1900, petrolio: 0 }
     }},
-    { id: "nave_trasporto", categoria: "Navi", nome: "Nave da trasporto", maxLivello: 2, livelli: {
-      1: { denaro: 0, grano: 0, ferro: 0, petrolio: 0 },
+    { id: "nave_trasporto", categoria: "Navi", nome: "Nave da trasporto", maxLivello: 2, minLivello: 2, livelli: {
       2: { denaro: 3000, grano: 1750, ferro: 1750, petrolio: 750 }
     }},
     { id: "artiglieria_razzo", categoria: "Segreto", nome: "Artiglieria a razzo", maxLivello: 2, livelli: {
@@ -1142,7 +1179,7 @@
     { key: "petrolio", label: "Petrolio", emoji: "⛽" }
   ];
 
-  const SECTIONS = ["units", "upgrades", "buildings"];
+  const SECTIONS = ["units", "upgrades", "buildings", "researches"];
 // Le 22 nazioni giocabili di Europe: Clash of Nations (Call of War).
   // Dottrine e nazioni disponibili per lo scenario.
   const NAZIONI = [
@@ -1348,7 +1385,8 @@
       produzione: { ...PLAYER_BASE_PROD },
       units: [],
       upgrades: [],
-      buildings: []
+      buildings: [],
+      researches: []
     };
   }
 
@@ -1366,7 +1404,8 @@
         produzione: normalizeResourceMap(p && p.produzione, PLAYER_BASE_PROD),
         units: Array.isArray(p && p.units) ? p.units.map(it => ({ ...it })) : [],
         upgrades: Array.isArray(p && p.upgrades) ? p.upgrades.map(it => ({ ...it })) : [],
-        buildings: Array.isArray(p && p.buildings) ? p.buildings.map(it => ({ ...it })) : []
+        buildings: Array.isArray(p && p.buildings) ? p.buildings.map(it => ({ ...it })) : [],
+        researches: Array.isArray(p && p.researches) ? p.researches.map(it => ({ ...it })) : []
       };
     });
   }
@@ -1390,12 +1429,13 @@
     if (section === "units") return UNITA;
     if (section === "upgrades") return getUpgradeList();
     if (section === "buildings") return EDIFICI;
+    if (section === "researches") return RICERCHE;
     return [];
   }
 
   function getAllowedLevels(section, dbItem) {
     const maxLvl = dbItem ? (dbItem.maxLivello || 1) : 1;
-    const minLvl = section === "upgrades" ? 2 : 1;
+    const minLvl = section === "upgrades" ? 2 : ((dbItem && dbItem.minLivello) || 1);
     if (maxLvl < minLvl) return [];
     const arr = [];
     for (let l = minLvl; l <= maxLvl; l++) {
@@ -1433,7 +1473,8 @@
         produzione: normalizeResourceMap(src.produzione, PLAYER_BASE_PROD),
         units: [],
         upgrades: [],
-        buildings: []
+        buildings: [],
+        researches: []
       };
 
       SECTIONS.forEach(sec => {
@@ -1443,6 +1484,7 @@
             if (!it || typeof it !== "object") return null;
             const dbItem = db.find(x => x.id === it.id);
             if (!dbItem) return null;
+            if (sec === "researches" && !getAllowedLevels(sec, dbItem).includes(Number(it.level))) return null;
             const lvl = clampLevelToItem(sec, dbItem, it.level);
             const out = { id: it.id, level: lvl, qty: sanitizePositiveInt(it.qty, 1) };
             if (sec === "upgrades") out.from = clampFromLevel(it.from, lvl);
@@ -1517,14 +1559,15 @@
         produzione: prodOut,
         units: [],
         upgrades: [],
-        buildings: []
+        buildings: [],
+        researches: []
       };
 
       for (const sec of SECTIONS) {
         const secLabel = SECTION_LABELS[sec] || sec;
         const arr = candidate[sec];
         if (arr === undefined) {
-          if (i < rawTeamSize) {
+          if (i < rawTeamSize && sec !== "researches") {
             throw new Error(`Sezione '${secLabel}' mancante per la nazione ${i + 1}.`);
           }
           pObj[sec] = [];
@@ -1552,6 +1595,8 @@
 
           const allowedLevels = getAllowedLevels(sec, dbItem);
           const lvl = Number(it.level);
+          // Ricerche con un livello non più disponibile (es. Nave da trasporto liv. 1) vengono saltate.
+          if (sec === "researches" && Number.isInteger(lvl) && !allowedLevels.includes(lvl)) continue;
           if (!Number.isInteger(lvl) || !allowedLevels.includes(lvl)) {
             throw new Error(`Livello ${String(it.level)} non disponibile per '${getItemLabel(sec, dbItem)}' in '${secLabel}' (ammessi: ${allowedLevels.join(", ")}).`);
           }
@@ -1756,6 +1801,13 @@
       return res;
     }
 
+    // Ricerca aggiunta a mano: costa solo il livello scelto (una volta, senza quantità).
+    if (section === "researches") {
+      const rc = getResearchCostByDoctrine(dbItem, validLvl, doctrine);
+      RISORSE.forEach(r => { res[r.key] = rc[r.key] || 0; });
+      return res;
+    }
+
     // Edifici: il livello N costa la somma dei livelli da 1 a N.
     for (let l = 1; l <= validLvl; l++) {
       const c = getLevelCost(dbItem, l);
@@ -1765,7 +1817,7 @@
   }
 
   // Ricerca automatica: unità a livello N => ricerche 1..N; potenziamento fino a B => ricerche 1..B (quelle già fatte + quelle del potenziamento).
-  function calcResearch(p) {
+  function getAutoResearchNeeds(p) {
     const need = {};
     const add = (id, a, b) => {
       if (!need[id]) need[id] = new Set();
@@ -1773,6 +1825,11 @@
     };
     ((p && p.units) || []).forEach(it => add(it.id, 1, it.level));
     ((p && p.upgrades) || []).forEach(it => add(it.id, 1, it.level));
+    return need;
+  }
+
+  function calcResearch(p) {
+    const need = getAutoResearchNeeds(p);
 
     const total = emptyRes();
     const items = [];
@@ -1802,10 +1859,12 @@
       parts[sec] = emptyRes();
       ((p && p[sec]) || []).forEach(it => {
         const c = calcItemCost(sec, it, p.doctrine);
-        RISORSE.forEach(r => { parts[sec][r.key] += c[r.key]; prodReq[r.key] += c[r.key]; });
+        RISORSE.forEach(r => { parts[sec][r.key] += c[r.key]; if (sec !== "researches") prodReq[r.key] += c[r.key]; });
       });
     });
     const ricerca = p ? calcResearch(p).total : emptyRes();
+    // Le ricerche aggiunte a mano contano nella voce "Ricerca".
+    RISORSE.forEach(r => { ricerca[r.key] += parts.researches[r.key]; });
     const req = emptyRes();
     RISORSE.forEach(r => { req[r.key] = prodReq[r.key] + ricerca[r.key]; });
     return { start: { ...PLAYER_BASE_START }, produzione: playerProd, prodReq, ricerca, richiesto: req, parts };
@@ -1813,7 +1872,7 @@
 
   function calcTeamTotals() {
     const tot = { start: emptyRes(), produzione: emptyRes(), richiesto: emptyRes(), ricerca: emptyRes(),
-      parts: { units: emptyRes(), upgrades: emptyRes(), buildings: emptyRes() } };
+      parts: { units: emptyRes(), upgrades: emptyRes(), buildings: emptyRes(), researches: emptyRes() } };
     activePlayers().forEach(p => {
       const pt = calcPlayerTotals(p);
       RISORSE.forEach(r => {
@@ -1877,7 +1936,7 @@
     return document.getElementById("addCategory").value;
   }
 
-  const ADD_PLACEHOLDER = { units: "Scegli unità", upgrades: "Scegli potenziamento", buildings: "Scegli edificio" };
+  const ADD_PLACEHOLDER = { units: "Scegli unità", upgrades: "Scegli potenziamento", buildings: "Scegli edificio", researches: "Scegli ricerca" };
 
   // Livello, "Da livello" e quantità restano vuoti e bloccati finché non si sceglie un elemento.
   function setAddFieldsEnabled(on) {
@@ -1893,6 +1952,7 @@
     const sec = addSection();
     fillGroupedSelect("addItem", getDbBySection(sec), x => x.nome, ADD_PLACEHOLDER[sec]);
     document.getElementById("addGrid").classList.toggle("is-upgrades", sec === "upgrades");
+    document.getElementById("qtyWrap").style.display = sec === "researches" ? "none" : "";
     document.getElementById("fromWrap").style.display = sec === "upgrades" ? "" : "none";
     document.getElementById("levelLabel").textContent = sec === "upgrades" ? "Upgrade a" : "Livello";
     setAddFieldsEnabled(false);
@@ -2044,7 +2104,8 @@
           produzione: normalizeResourceMap(p.produzione, PLAYER_BASE_PROD),
           units: Array.isArray(p.units) ? p.units : [],
           upgrades: Array.isArray(p.upgrades) ? p.upgrades : [],
-          buildings: Array.isArray(p.buildings) ? p.buildings : []
+          buildings: Array.isArray(p.buildings) ? p.buildings : [],
+          researches: Array.isArray(p.researches) ? p.researches : []
         }))
       };
       const jsonStr = JSON.stringify(exportData, null, 2);
@@ -2165,11 +2226,9 @@
 
     const resetBtn = document.getElementById("contextResetBtn");
     if (resetBtn) {
-      if (currentView === "team") {
-        resetBtn.textContent = "Reset";
-      } else if (typeof currentView === "number" && players[currentView]) {
-        resetBtn.textContent = `Reset ${players[currentView].name}`;
-      }
+      const inNation = typeof currentView === "number" && !!players[currentView];
+      resetBtn.style.display = inNation ? "" : "none";
+      if (inNation) resetBtn.textContent = `Reset ${players[currentView].name}`;
     }
   }
 
@@ -2194,7 +2253,7 @@
       ((p && p[sec]) || []).forEach((it, i) => {
         const cost = emptyRes();
         const levels = [];
-        const r = sec === "buildings" ? null : RICERCHE.find(x => x.id === it.id);
+        const r = sec === "buildings" || sec === "researches" ? null : RICERCHE.find(x => x.id === it.id);
         if (r) {
           if (!claimed[it.id]) claimed[it.id] = new Set();
           for (let l = 1; l <= it.level; l++) {
@@ -2234,8 +2293,16 @@
     return `<div class="building-warning" role="note">Aggiungi ${escapeHtml(required.nome)} per validare il calcolo</div>`;
   }
 
+  // Ricerca aggiunta a mano: rosso se il programma l'ha già contata dalle unità, giallo se nessuna unità la usa.
+  function renderResearchWarning(p, it) {
+    const lvls = getAutoResearchNeeds(p)[it.id];
+    if (lvls && lvls.has(it.level)) return `<div class="building-warning research-dup" role="note">Ricerca già calcolata nelle unità</div>`;
+    if (!lvls && it.id !== "nave_trasporto") return `<div class="building-warning" role="note">Ricerca non usata dalle unità</div>`;
+    return "";
+  }
+
   function renderQueue(p) {
-    const CAT = { units: ["Unità", "cat-units", "Unità"], upgrades: ["Potenziamento", "cat-upgrades", "Qtà"], buildings: ["Edificio", "cat-buildings", "Edifici"] };
+    const CAT = { units: ["Unità", "cat-units", "Unità"], upgrades: ["Potenziamento", "cat-upgrades", "Qtà"], buildings: ["Edificio", "cat-buildings", "Edifici"], researches: ["Ricerca", "cat-researches", "Qtà"] };
     const byItem = calcResearchByItem(p);
     const cards = [];
     SECTIONS.forEach(section => {
@@ -2263,7 +2330,7 @@
             <span class="item-name">${escapeHtml(found ? found.nome : it.id)}</span>
             <span class="cat-badge ${CAT[section][1]}">${CAT[section][0]}</span>
             <div class="item-ctrl">
-              <label class="mini">${CAT[section][2]} ×
+              <label class="mini"${section === "researches" ? ' style="display:none"' : ""}>${CAT[section][2]} ×
                 <input class="qty-cell strict-int-qty" type="text" inputmode="numeric" autocomplete="off" maxlength="6" data-prev-qty="${qty}" value="${groupIt(qty)}" onchange="updateSectionQty('${section}', ${i}, this.value)">
               </label>
               ${lvlCtrl}
@@ -2271,7 +2338,8 @@
             <button type="button" class="btn btn-del" onclick="removeSectionItem('${section}', ${i})">X</button>
           </div>
           ${section === "units" ? renderBuildingWarning(p, it.id) : ""}
-          ${costBoxHtml([
+          ${section === "researches" ? renderResearchWarning(p, it) : ""}
+          ${section === "researches" ? costBoxHtml([{ label: "Ricerca", res: prod, cls: "cost-total" }]) : costBoxHtml([
             { label: "Produzione", res: prod },
             { label: "Ricerca", res: rs.cost },
             { label: "Totale", res: sumRes(prod, rs.cost), cls: "cost-total" }
@@ -2515,6 +2583,11 @@
       return;
     }
 
+    if (section === "researches" && (players[currentView].researches || []).some(x => x.id === id && x.level === level)) {
+      showErrorBanner("Operazione rifiutata: questa ricerca (stesso livello) è già nella lista.");
+      return;
+    }
+
     const lvlText = section === "upgrades" ? `liv.${from}→${level}` : `liv.${level}`;
     pushUndoSnapshot(`Aggiunta ${getItemLabel(section, dbItem)} ${lvlText} x${rawQty}`);
     const list = players[currentView][section];
@@ -2522,7 +2595,7 @@
     if (existing) {
       existing.qty = Math.min(MAX_QTY, sanitizePositiveInt(existing.qty, 1) + rawQty);
     } else {
-      const entry = { id, level, qty: rawQty };
+      const entry = { id, level, qty: section === "researches" ? 1 : rawQty };
       if (section === "upgrades") entry.from = from;
       list.push(entry);
     }
@@ -2562,6 +2635,11 @@
     }
     if (!getAllowedLevels(section, dbItem).includes(lvl)) {
       showErrorBanner(`Operazione rifiutata: livello ${String(val)} non disponibile per '${getItemLabel(section, dbItem)}'.`);
+      render();
+      return;
+    }
+    if (section === "researches" && (players[currentView].researches || []).some((x, k) => k !== idx && x.id === item.id && x.level === lvl)) {
+      showErrorBanner("Operazione rifiutata: questa ricerca (stesso livello) è già nella lista.");
       render();
       return;
     }
@@ -2634,6 +2712,14 @@
     const alignObserver = new ResizeObserver(alignProductionCard);
     ["workPanel", "summaryPanel"].forEach(id => alignObserver.observe(document.getElementById(id)));
   }
+  function centerActiveTab() {
+    if (window.innerWidth > 640) return;
+    const tabsEl = document.getElementById("tabs");
+    const a = tabsEl.querySelector(".active");
+    if (!a) return;
+    tabsEl.scrollLeft += a.getBoundingClientRect().left - tabsEl.getBoundingClientRect().left - (tabsEl.clientWidth - a.offsetWidth) / 2;
+  }
+  new MutationObserver(centerActiveTab).observe(document.getElementById("tabs"), { childList: true });
 </script>
 </body>
 </html>
